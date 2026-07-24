@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GSST SAMA ECOLE - Gestion d'Établissement</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.3.1",
+        "react-dom": "https://esm.sh/react-dom@18.3.1",
+        "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+        "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+        "lucide-react": "https://esm.sh/lucide-react@0.400.0?external=react,react-dom",
+        "framer-motion": "https://esm.sh/framer-motion@11?external=react,react-dom",
+        "recharts": "https://esm.sh/recharts@2.12.7?external=react,react-dom",
+        "clsx": "https://esm.sh/clsx@2.1.1",
+        "tailwind-merge": "https://esm.sh/tailwind-merge@2.3.0"
+      }
+    }
+    </script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans">
+    <div id="root"></div>
+    <script type="text/babel" data-type="module" data-presets="react">
+        import React, { useState, useEffect, useMemo } from "react";
+        import { createRoot } from "react-dom/client";
+        import { 
+            LayoutDashboard, Users, CreditCard, UserCheck, Settings, 
+            LogOut, Bell, Search, Menu, X, ChevronRight, 
+            Plus, Filter, MoreHorizontal, GraduationCap, 
+            Briefcase, BookOpen, MapPin, Phone, Mail,
+            Calendar, FileText, CheckCircle, AlertCircle,
+            TrendingUp, DollarSign, Clock, BarChart3
+        } from "lucide-react";
+        import { 
+            LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell 
+        } from "recharts";
+
+        // --- Utils ---
+        const cn = (...args) => args.filter(Boolean).join(' ');
+
+        // --- Theme / Auth State ---
+        const useAuth = () => {
+            const [user, setUser] = useState(null);
+            const login = async (email, password) => {
+                const res = await fetch("/api/auth/login", {
+                    method: "POST",
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+                setUser(data);
+                localStorage.setItem("user", JSON.stringify(data));
+            };
+            const logout = () => {
+                setUser(null);
+                localStorage.removeItem("user");
+            };
+            useEffect(() => {
+                const saved = localStorage.getItem("user");
+                if (saved) setUser(JSON.parse(saved));
+            }, []);
+            return { user, login, logout };
+        };
+
+        // --- Components ---
+        const Button = ({ children, variant = "primary", size = "md", className, ...props }) => {
+            const variants = {
+                primary: "bg-indigo-600 text-white hover:bg-indigo-700",
+                secondary: "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50",
+                ghost: "text-slate-600 hover:bg-slate-100",
+                danger: "bg-red-600 text-white hover:bg-red-700"
+            };
+            const sizes = {
+                sm: "h-8 px-3 text-xs",
+                md: "h-10 px-4 text-sm",
+                lg: "h-12 px-6 text-base"
+            };
+            return (
+                <button 
+                    className={cn(
+                        "inline-flex items-center justify-center rounded-lg font-medium transition-colors",
+                        variants[variant],
+                        sizes[size],
+                        className
+                    )}
+                    {...props}
+                >
+                    {children}
+                </button>
+            );
+        };
+
+        const Card = ({ children, title, subtitle, footer, className }) => (
+            <div className={cn("bg-white border border-slate-200 rounded-xl overflow-hidden", className)}>
+                {(title || subtitle) && (
+                    <div className="px-6 py-4 border-b border-slate-100">
+                        {title && <h3 className="text-base font-semibold text-slate-900">{title}</h3>}
+                        {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
+                    </div>
+                )}
+                <div className="px-6 py-4">
+                    {children}
+                </div>
+                {footer && (
+                    <div className="px-6 py-4 bg-slate-50 border-t border-slate-100">
+                        {footer}
+                    </div>
+                )}
+            </div>
+        );
+
+        const Input = ({ label, icon: Icon, type = "text", options, ...props }) => (
+            <div className="space-y-1.5">
+                {label && <label className="block text-sm font-medium text-slate-700">{label}</label>}
+                <div className="relative">
+                    {Icon && <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 z-10" />}
+                    {type === "select" ? (
+                        <div className="relative">
+                            <select 
+                                className={cn(
+                                    "w-full h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm appearance-none",
+                                    Icon ? "pl-10" : "pl-3",
+                                    "focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                                )}
+                                {...props}
+                            >
+                                {options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                            </select>
+                            <Menu className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                        </div>
+                    ) : (
+                        <input 
+                            type={type}
+                            className={cn(
+                                "w-full h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm",
+                                Icon ? "pl-10" : "pl-3",
+                                "focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            )}
+                            {...props}
+                        />
+                    )}
+                </div>
+            </div>
+        );
+
+        const Badge = ({ children, variant = "neutral" }) => {
+            const variants = {
+                neutral: "bg-slate-100 text-slate-600",
+                success: "bg-emerald-100 text-emerald-700",
+                warning: "bg-amber-100 text-amber-700",
+                error: "bg-red-100 text-red-700",
+                info: "bg-blue-100 text-blue-700"
+            };
+            return (
+                <span className={cn("inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider", variants[variant])}>
+                    {children}
+                </span>
+            );
+        };
+
+        const Modal = ({ isOpen, onClose, title, children }) => {
+            if (!isOpen) return null;
+            return (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+                    <div className="relative bg-white rounded-2xl w-full max-w-lg shadow-2xl animate-fade-in overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                            <h3 className="text-lg font-bold text-slate-900">{title}</h3>
+                            <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 transition-colors">
+                                <X size={20} />
+                            </button>
+                        </div>
+                        <div className="px-6 py-6 max-h-[80vh] overflow-y-auto">
+                            {children}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Modules ---
+
+        const LoginPage = ({ onLogin }) => {
+            const [email, setEmail] = useState("");
+            const [password, setPassword] = useState("");
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onLogin(email, password);
+            };
+
+            return (
+                <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+                    <div className="w-full max-w-md">
+                        <div className="text-center mb-8">
+                            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-600 text-white mb-4">
+                                <GraduationCap size={32} />
+                            </div>
+                            <h1 className="text-2xl font-bold text-slate-900">GSST SAMA ECOLE</h1>
+                            <p className="text-slate-500 mt-2">Gestion d'établissement professionnel</p>
+                        </div>
+                        <Card className="shadow-xl shadow-slate-200/50">
+                            <form onSubmit={handleSubmit} className="space-y-4">
+                                <Input 
+                                    label="Adresse email" 
+                                    type="email" 
+                                    placeholder="nom@ecole.com" 
+                                    value={email}
+                                    onChange={e => setEmail(e.target.value)}
+                                    icon={Mail}
+                                    required
+                                />
+                                <Input 
+                                    label="Mot de passe" 
+                                    type="password" 
+                                    placeholder="••••••••" 
+                                    value={password}
+                                    onChange={e => setPassword(e.target.value)}
+                                    icon={Clock}
+                                    required
+                                />
+                                <div className="flex items-center justify-between">
+                                    <label className="flex items-center gap-2 text-sm text-slate-600">
+                                        <input type="checkbox" className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                                        Se souvenir de moi
+                                    </label>
+                                    <a href="#" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">Mot de passe oublié ?</a>
+                                </div>
+                                <Button className="w-full" type="submit">Se connecter</Button>
+                            </form>
+                        </Card>
+                        <p className="text-center text-sm text-slate-500 mt-8">
+                            Besoin d'un compte ? <a href="#" className="text-indigo-600 font-semibold">Contactez l'administrateur</a>
+                        </p>
+                    </div>
+                </div>
+            );
+        };
+
+        const Sidebar = ({ activeTab, setActiveTab, user, onLogout }) => {
+            const menuItems = [
+                { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, roles: ["directeur", "comptable", "secretaire", "formateur"] },
+                { id: "students", label: "Élèves", icon: Users, roles: ["directeur", "secretaire", "formateur"] },
+                { id: "finance", label: "Gestion Financière", icon: CreditCard, roles: ["directeur", "comptable"] },
+                { id: "personnel", label: "Personnel & RH", icon: UserCheck, roles: ["directeur", "comptable"] },
+                { id: "admin", label: "Administration", icon: Settings, roles: ["directeur", "secretaire"] },
+            ];
+
+            const filteredItems = menuItems.filter(item => item.roles.includes(user.role));
+
+            return (
+                <div className="w-64 border-r border-slate-200 bg-white flex flex-col h-screen sticky top-0 overflow-y-auto">
+                    <div className="p-6">
+                        <div className="flex items-center gap-3 text-indigo-600 mb-8">
+                            <GraduationCap size={28} />
+                            <span className="font-bold text-xl tracking-tight text-slate-900">SAMA ECOLE</span>
+                        </div>
+                        <nav className="space-y-1">
+                            {filteredItems.map(item => (
+                                <button
+                                    key={item.id}
+                                    onClick={() => setActiveTab(item.id)}
+                                    className={cn(
+                                        "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all",
+                                        activeTab === item.id 
+                                            ? "bg-indigo-50 text-indigo-700" 
+                                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                                    )}
+                                >
+                                    <item.icon size={18} />
+                                    {item.label}
+                                </button>
+                            ))}
+                        </nav>
+                    </div>
+                    <div className="mt-auto p-4 border-t border-slate-100">
+                        <div className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 mb-4">
+                            <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold">
+                                {user.user[0]}
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-sm font-semibold text-slate-900 truncate">{user.user}</p>
+                                <p className="text-xs text-slate-500 capitalize">{user.role}</p>
+                            </div>
+                        </div>
+                        <button 
+                            onClick={onLogout}
+                            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-all"
+                        >
+                            <LogOut size={18} />
+                            Déconnexion
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const Dashboard = () => {
+            const [stats, setStats] = useState(null);
+            
+            useEffect(() => {
+                fetch("/api/stats").then(r => r.json()).then(setStats);
+            }, []);
+
+            if (!stats) return <div className="p-8">Chargement...</div>;
+
+            const chartData = [
+                { name: 'Jan', value: 400 }, { name: 'Fév', value: 300 }, { name: 'Mar', value: 600 },
+                { name: 'Avr', value: 800 }, { name: 'Mai', value: 500 }, { name: 'Juin', value: 900 }
+            ];
+
+            return (
+                <div className="p-8 space-y-8">
+                    <div className="flex items-end justify-between">
+                        <div>
+                            <h1 className="text-2xl font-bold text-slate-900">Tableau de bord</h1>
+                            <p className="text-slate-500">Aperçu global de l'établissement</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <Button variant="secondary" size="sm" icon={Calendar}>Juillet 2026</Button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                        <Card className="p-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <Users size={16} className="text-indigo-600" />
+                                <Badge variant="info">+12</Badge>
+                            </div>
+                            <p className="text-2xl font-bold">{stats.students}</p>
+                            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Élèves</p>
+                        </Card>
+                        <Card className="p-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <CheckCircle size={16} className="text-emerald-600" />
+                                <Badge variant="success">OK</Badge>
+                            </div>
+                            <p className="text-2xl font-bold">{stats.attendance}%</p>
+                            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Présence</p>
+                        </Card>
+                        <Card className="p-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <DollarSign size={16} className="text-blue-600" />
+                                <Badge variant="info">Mois</Badge>
+                            </div>
+                            <p className="text-xl font-bold">{(stats.payments / 1000000).toFixed(1)}M</p>
+                            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Recettes</p>
+                        </Card>
+                        <Card className="p-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <AlertCircle size={16} className="text-amber-600" />
+                                <Badge variant="warning">Action</Badge>
+                            </div>
+                            <p className="text-xl font-bold">{(stats.unpaid / 1000000).toFixed(1)}M</p>
+                            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Impayés</p>
+                        </Card>
+                        <Card className="p-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <Briefcase size={16} className="text-slate-600" />
+                            </div>
+                            <p className="text-2xl font-bold">{stats.staff}</p>
+                            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Personnel</p>
+                        </Card>
+                        <Card className="p-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <BookOpen size={16} className="text-purple-600" />
+                            </div>
+                            <p className="text-2xl font-bold">{stats.occupancy}%</p>
+                            <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Occupation</p>
+                        </Card>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <Card title="Évolution des inscriptions" subtitle="Nouveaux élèves par mois">
+                            <div className="h-[300px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <LineChart data={chartData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} />
+                                        <Tooltip 
+                                            contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
+                                        />
+                                        <Line type="monotone" dataKey="value" stroke="#4f46e5" strokeWidth={3} dot={{r: 4, fill: '#4f46e5'}} activeDot={{r: 6}} />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </Card>
+                        <Card title="État de la trésorerie" subtitle="Recettes vs Prévisions (CFA)">
+                            <div className="h-[300px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={chartData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} />
+                                        <Tooltip 
+                                            contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
+                                        />
+                                        <Bar dataKey="value" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </Card>
+                    </div>
+                </div>
+            );
+        };
+
+        const Students = () => {
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const students = [
+                { id: "2026001", name: "Traoré Moussa", class: "BTS Informatique", filiere: "Génie Logiciel", status: "actif", balance: 0 },
+                { id: "2026002", name: "Diop Fatou", class: "Licence Management", filiere: "Comptabilité", status: "actif", balance: 150000 },
+                { id: "2026003", name: "Sow Oumar", class: "BTS Informatique", filiere: "Réseaux", status: "inactif", balance: 450000 },
+                { id: "2026004", name: "Keita Aminata", class: "Master RH", filiere: "RH", status: "actif", balance: 0 },
+            ];
+
+            return (
+                <div className="p-8 space-y-6">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h1 className="text-2xl font-bold text-slate-900">Gestion des Élèves</h1>
+                            <p className="text-slate-500">Liste et suivi des inscriptions</p>
+                        </div>
+                        <Button onClick={() => setIsModalOpen(true)}><Plus size={18} className="mr-2" /> Nouvel élève</Button>
+                    </div>
+
+                    <div className="flex items-center gap-4 bg-white p-4 rounded-xl border border-slate-200">
+                        <div className="flex-1 relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                            <input 
+                                className="w-full pl-10 pr-4 py-2 bg-slate-50 border-none rounded-lg text-sm focus:ring-2 focus:ring-indigo-500" 
+                                placeholder="Rechercher par nom, matricule..." 
+                            />
+                        </div>
+                        <Button variant="secondary" size="sm"><Filter size={16} className="mr-2" /> Filtres</Button>
+                    </div>
+
+                    <Card className="p-0 overflow-hidden">
+                        <table className="w-full text-left">
+                            <thead className="bg-slate-50 border-b border-slate-100">
+                                <tr>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Matricule</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Nom & Prénom</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Classe</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Filière</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Statut</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Solde</th>
+                                    <th className="px-6 py-4"></th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {students.map(s => (
+                                    <tr key={s.id} className="hover:bg-slate-50 transition-colors">
+                                        <td className="px-6 py-4 text-sm font-mono text-slate-500">{s.id}</td>
+                                        <td className="px-6 py-4 text-sm font-semibold text-slate-900">{s.name}</td>
+                                        <td className="px-6 py-4 text-sm text-slate-600">{s.class}</td>
+                                        <td className="px-6 py-4 text-sm text-slate-600">{s.filiere}</td>
+                                        <td className="px-6 py-4">
+                                            <Badge variant={s.status === 'actif' ? 'success' : 'neutral'}>
+                                                {s.status}
+                                            </Badge>
+                                        </td>
+                                        <td className="px-6 py-4 text-sm font-semibold">
+                                            {s.balance === 0 ? (
+                                                <span className="text-emerald-600">Réglé</span>
+                                            ) : (
+                                                <span className="text-red-600">{s.balance.toLocaleString()} CFA</span>
+                                            )}
+                                        </td>
+                                        <td className="px-6 py-4 text-right">
+                                            <button className="p-1 hover:bg-slate-100 rounded">
+                                                <MoreHorizontal size={18} className="text-slate-400" />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </Card>
+
+                    <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Nouvelle Inscription">
+                        <form className="space-y-4" onSubmit={e => { e.preventDefault(); setIsModalOpen(false); }}>
+                            <div className="grid grid-cols-2 gap-4">
+                                <Input label="Nom" placeholder="Ex: Traoré" required />
+                                <Input label="Prénom" placeholder="Ex: Moussa" required />
+                            </div>
+                            <Input label="Date de naissance" type="date" required />
+                            <div className="grid grid-cols-2 gap-4">
+                                <Input label="Filière" type="select" options={[
+                                    { label: "Génie Logiciel", value: "gl" },
+                                    { label: "Comptabilité", value: "cp" },
+                                    { label: "Réseaux", value: "rs" }
+                                ]} required />
+                                <Input label="Classe" type="select" options={[
+                                    { label: "BTS 1", value: "bts1" },
+                                    { label: "BTS 2", value: "bts2" },
+                                    { label: "Licence 3", value: "l3" }
+                                ]} required />
+                            </div>
+                            <Input label="Téléphone Tuteur" placeholder="77 000 00 00" icon={Phone} />
+                            <div className="pt-4 flex gap-3">
+                                <Button variant="secondary" className="flex-1" onClick={() => setIsModalOpen(false)}>Annuler</Button>
+                                <Button className="flex-1" type="submit">Inscrire l'élève</Button>
+                            </div>
+                        </form>
+                    </Modal>
+                </div>
+            );
+        };
+
+        const Finance = () => {
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const transactions = [
+                { id: "TRX001", student: "Traoré Moussa", amount: 150000, type: "Scolarité", date: "20/07/2026", method: "Espèces" },
+                { id: "TRX002", student: "Diop Fatou", amount: 75000, type: "Inscription", date: "19/07/2026", method: "Virement" },
+                { id: "TRX003", student: "Keita Aminata", amount: 200000, type: "Scolarité", date: "18/07/2026", method: "Chèque" },
+            ];
+
+            return (
+                <div className="p-8 space-y-6">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h1 className="text-2xl font-bold text-slate-900">Gestion Financière</h1>
+                            <p className="text-slate-500">Paiements, factures et comptabilité</p>
+                        </div>
+                        <div className="flex gap-2">
+                            <Button variant="secondary"><TrendingUp size={18} className="mr-2" /> Rapports</Button>
+                            <Button onClick={() => setIsModalOpen(true)}><Plus size={18} className="mr-2" /> Enregistrer un paiement</Button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <Card className="bg-indigo-600 text-white border-none">
+                            <p className="text-indigo-100 text-xs font-semibold uppercase">Trésorerie Actuelle</p>
+                            <p className="text-3xl font-bold mt-2">42.500.000 CFA</p>
+                            <div className="mt-4 flex items-center gap-2 text-xs">
+                                <span className="bg-white/20 px-2 py-1 rounded">+5% ce mois</span>
+                            </div>
+                        </Card>
+                        <Card className="bg-emerald-600 text-white border-none">
+                            <p className="text-emerald-100 text-xs font-semibold uppercase">Total Encaissé (Juillet)</p>
+                            <p className="text-3xl font-bold mt-2">12.800.000 CFA</p>
+                            <div className="mt-4 flex items-center gap-2 text-xs">
+                                <span className="bg-white/20 px-2 py-1 rounded">85% objectif</span>
+                            </div>
+                        </Card>
+                        <Card className="bg-amber-500 text-white border-none">
+                            <p className="text-amber-100 text-xs font-semibold uppercase">Total Dépenses (Juillet)</p>
+                            <p className="text-3xl font-bold mt-2">3.200.000 CFA</p>
+                            <div className="mt-4 flex items-center gap-2 text-xs">
+                                <span className="bg-white/20 px-2 py-1 rounded">Salaire & Matériel</span>
+                            </div>
+                        </Card>
+                    </div>
+
+                    <Card title="Dernières Transactions">
+                        <div className="space-y-4">
+                            {transactions.map(t => (
+                                <div key={t.id} className="flex items-center justify-between py-3 border-b border-slate-50 last:border-0">
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
+                                            <DollarSign size={20} />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-semibold text-slate-900">{t.student}</p>
+                                            <p className="text-xs text-slate-500">{t.type} • {t.method}</p>
+                                        </div>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-sm font-bold text-emerald-600">+{t.amount.toLocaleString()} CFA</p>
+                                        <p className="text-xs text-slate-400">{t.date}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </Card>
+
+                    <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Enregistrer un paiement">
+                        <form className="space-y-4" onSubmit={e => { e.preventDefault(); setIsModalOpen(false); }}>
+                            <Input label="Élève" type="select" options={[
+                                { label: "Traoré Moussa (2026001)", value: "1" },
+                                { label: "Diop Fatou (2026002)", value: "2" },
+                                { label: "Sow Oumar (2026003)", value: "3" }
+                            ]} required />
+                            <Input label="Montant (CFA)" type="number" placeholder="0" icon={DollarSign} required />
+                            <div className="grid grid-cols-2 gap-4">
+                                <Input label="Type" type="select" options={[
+                                    { label: "Scolarité", value: "scolarite" },
+                                    { label: "Inscription", value: "inscription" },
+                                    { label: "Examen", value: "examen" }
+                                ]} required />
+                                <Input label="Mode de paiement" type="select" options={[
+                                    { label: "Espèces", value: "especes" },
+                                    { label: "Chèque", value: "cheque" },
+                                    { label: "Virement", value: "virement" },
+                                    { label: "Orange Money", value: "om" }
+                                ]} required />
+                            </div>
+                            <Input label="Référence / Commentaire" placeholder="Ex: N° Chèque" />
+                            <div className="pt-4 flex gap-3">
+                                <Button variant="secondary" className="flex-1" onClick={() => setIsModalOpen(false)}>Annuler</Button>
+                                <Button className="flex-1" type="submit">Valider le paiement</Button>
+                            </div>
+                        </form>
+                    </Modal>
+                </div>
+            );
+        };
+
+        const Personnel = () => {
+            const staff = [
+                { id: "M001", name: "Diallo Ibrahima", role: "Formateur", dept: "Informatique", status: "actif", phone: "77 000 00 00" },
+                { id: "M002", name: "Ndiaye Amina", role: "Secrétaire", dept: "Administration", status: "actif", phone: "77 111 11 11" },
+                { id: "M003", name: "Camara Salif", role: "Comptable", dept: "Finance", status: "actif", phone: "77 222 22 22" },
+                { id: "M004", name: "Ba Mariam", role: "Formateur", dept: "Management", status: "en congé", phone: "77 333 33 33" },
+            ];
+
+            return (
+                <div className="p-8 space-y-6">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h1 className="text-2xl font-bold text-slate-900">Gestion du Personnel</h1>
+                            <p className="text-slate-500">Membres de l'équipe et RH</p>
+                        </div>
+                        <Button><Plus size={18} className="mr-2" /> Nouveau membre</Button>
+                    </div>
+
+                    <Card className="p-0 overflow-hidden">
+                        <table className="w-full text-left">
+                            <thead className="bg-slate-50 border-b border-slate-100">
+                                <tr>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Matricule</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Nom & Prénom</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Fonction</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Département</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Statut</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Téléphone</th>
+                                    <th className="px-6 py-4"></th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {staff.map(s => (
+                                    <tr key={s.id} className="hover:bg-slate-50 transition-colors">
+                                        <td className="px-6 py-4 text-sm font-mono text-slate-500">{s.id}</td>
+                                        <td className="px-6 py-4 text-sm font-semibold text-slate-900">{s.name}</td>
+                                        <td className="px-6 py-4 text-sm text-slate-600">{s.role}</td>
+                                        <td className="px-6 py-4 text-sm text-slate-600">{s.dept}</td>
+                                        <td className="px-6 py-4">
+                                            <Badge variant={s.status === 'actif' ? 'success' : 'warning'}>
+                                                {s.status}
+                                            </Badge>
+                                        </td>
+                                        <td className="px-6 py-4 text-sm text-slate-600">{s.phone}</td>
+                                        <td className="px-6 py-4 text-right">
+                                            <button className="p-1 hover:bg-slate-100 rounded">
+                                                <MoreHorizontal size={18} className="text-slate-400" />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </Card>
+                </div>
+            );
+        };
+
+        const Administration = () => {
+            const modules = [
+                { title: "Filières & Formations", desc: "Gérer les cursus et les matières", icon: BookOpen, count: 8 },
+                { title: "Classes & Niveaux", desc: "Organisation des groupes d'élèves", icon: Users, count: 24 },
+                { title: "Salles de classe", desc: "Planification des ressources physiques", icon: MapPin, count: 12 },
+                { title: "Paramètres Système", desc: "Logo, année scolaire, notifications", icon: Settings, count: null },
+            ];
+
+            return (
+                <div className="p-8 space-y-8">
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-900">Administration</h1>
+                        <p className="text-slate-500">Configuration générale de l'établissement</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {modules.map(m => (
+                            <button key={m.title} className="text-left group">
+                                <Card className="hover:border-indigo-200 transition-all group-hover:shadow-lg group-hover:shadow-indigo-500/5">
+                                    <div className="flex items-start gap-4">
+                                        <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                                            <m.icon size={24} />
+                                        </div>
+                                        <div className="flex-1">
+                                            <h3 className="font-bold text-slate-900 flex items-center justify-between">
+                                                {m.title}
+                                                {m.count && <Badge variant="info">{m.count}</Badge>}
+                                            </h3>
+                                            <p className="text-sm text-slate-500 mt-1">{m.desc}</p>
+                                        </div>
+                                    </div>
+                                </Card>
+                            </button>
+                        ))}
+                    </div>
+
+                    <Card title="Rapports & Exports">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="p-4 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
+                                <div className="flex items-center gap-3 text-slate-700">
+                                    <FileText size={20} />
+                                    <span className="text-sm font-medium">Liste des Élèves (PDF)</span>
+                                </div>
+                                <button className="text-indigo-600 hover:text-indigo-700 font-semibold text-xs">Exporter</button>
+                            </div>
+                            <div className="p-4 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
+                                <div className="flex items-center gap-3 text-slate-700">
+                                    <BarChart3 size={20} />
+                                    <span className="text-sm font-medium">Bilan Financier (Excel)</span>
+                                </div>
+                                <button className="text-indigo-600 hover:text-indigo-700 font-semibold text-xs">Exporter</button>
+                            </div>
+                            <div className="p-4 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
+                                <div className="flex items-center gap-3 text-slate-700">
+                                    <Users size={20} />
+                                    <span className="text-sm font-medium">Registre Personnel</span>
+                                </div>
+                                <button className="text-indigo-600 hover:text-indigo-700 font-semibold text-xs">Exporter</button>
+                            </div>
+                        </div>
+                    </Card>
+                </div>
+            );
+        };
+
+        // --- Main App ---
+        const App = () => {
+            const { user, login, logout } = useAuth();
+            const [activeTab, setActiveTab] = useState("dashboard");
+
+            if (!user) return <LoginPage onLogin={login} />;
+
+            const renderContent = () => {
+                switch(activeTab) {
+                    case "dashboard": return <Dashboard />;
+                    case "students": return <Students />;
+                    case "finance": return <Finance />;
+                    case "personnel": return <Personnel />;
+                    case "admin": return <Administration />;
+                    default: return <Dashboard />;
+                }
+            };
+
+            return (
+                <div className="flex min-h-screen bg-slate-50">
+                    <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} user={user} onLogout={logout} />
+                    <main className="flex-1 min-w-0 bg-slate-50/50">
+                        {renderContent()}
+                    </main>
+                </div>
+            );
+        };
+
+        createRoot(document.getElementById("root")).render(<App />);
+    </script>
+</body>
+</html>
